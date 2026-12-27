@@ -4,7 +4,7 @@ services:
     container_name: training-sync
     restart: unless-stopped
     environment:
-      JAVA_TOOL_OPTIONS: "-Duser.timezone=Europe/Lisbon"
+      JAVA_TOOL_OPTIONS: "-Duser.timezone=America/Toronto"
       SCHEDULER_INTERVAL_HOURS: "${SCHEDULER_INTERVAL_HOURS:-1}"
       SYNC_HISTORY_RETENTION_LIMIT: "${SYNC_HISTORY_RETENTION_LIMIT:-100}"  
     ports:

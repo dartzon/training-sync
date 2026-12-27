@@ -7,6 +7,7 @@ import io.github.costaalex.trainingsync.infrastructure.platform.intervalsicu.wor
 import io.github.costaalex.trainingsync.infrastructure.platform.intervalsicu.workout.IntervalsEventDTO
 import org.springframework.cloud.openfeign.FeignClient
 import org.springframework.http.MediaType
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -35,6 +36,12 @@ interface IntervalsApiClient {
     fun createEvent(
         @PathVariable athleteId: String,
         @RequestBody createEventRequestDTO: CreateEventRequestDTO
+    )
+
+    @DeleteMapping("/api/v1/athlete/{athleteId}/events/{eventId}")
+    fun deleteEvent(
+        @PathVariable athleteId: String,
+        @PathVariable eventId: String,
     )
 
     @GetMapping(

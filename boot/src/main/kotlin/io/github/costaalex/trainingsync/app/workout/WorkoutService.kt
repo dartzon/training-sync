@@ -178,7 +178,8 @@ class WorkoutService(
         }
 
         log.info(
-            "Starting TrainerRoad to TrainingPeaks reconciliation for {}",
+            "Starting TrainerRoad to {} reconciliation for {}",
+            request.targetPlatform.title,
             request.startDate
         )
 
@@ -203,8 +204,9 @@ class WorkoutService(
         */
         if (sourceWorkouts.isEmpty()) {
             log.info(
-                "TrainerRoad returned no matching workouts for {}. No TrainingPeaks workouts will be removed.",
-                request.startDate
+                "TrainerRoad returned no matching workouts for {}. No {} workouts will be removed.",
+                request.startDate,
+                request.targetPlatform.title
             )
 
             return CopyWorkoutsResponse(
@@ -243,7 +245,7 @@ class WorkoutService(
             )
 
         val managedTargetWorkouts = targetWorkouts.filter {
-            isApplicationManagedTrainerRoadWorkout(it)
+            isApplicationManagedTrainerRoadWorkout(it, request.targetPlatform)
         }
 
         val sourceTrainerRoadIds = validSourceWorkouts
@@ -300,8 +302,9 @@ class WorkoutService(
 
         if (protectedFromRemoval.isNotEmpty()) {
             log.info(
-                "Skipping removal of {} completed TrainingPeaks workout(s) for {} to preserve execution history",
+                "Skipping removal of {} completed {} workout(s) for {} to preserve execution history",
                 protectedFromRemoval.size,
+                request.targetPlatform.title,
                 request.startDate
             )
         }
@@ -446,7 +449,10 @@ class WorkoutService(
     ): Boolean {
         return request.replaceChangedWorkouts &&
             request.sourcePlatform == Platform.TRAINER_ROAD &&
-            request.targetPlatform == Platform.TRAINING_PEAKS
+            request.targetPlatform in setOf(
+                Platform.TRAINING_PEAKS,
+                Platform.INTERVALS,
+            )
     }
     
     fun copyWorkoutsC2L(request: CopyFromCalendarToLibraryRequest): CopyWorkoutsResponse {
@@ -519,12 +525,19 @@ class WorkoutService(
     }
        
     private fun isApplicationManagedTrainerRoadWorkout(
-        workout: Workout
+        workout: Workout,
+        targetPlatform: Platform,
     ): Boolean {
         val externalData = workout.details.externalData
 
-        return externalData.trainingPeaksId != null &&
-            externalData.trainerRoadId != null &&
+        val hasTargetPlatformId = when (targetPlatform) {
+            Platform.TRAINING_PEAKS -> !externalData.trainingPeaksId.isNullOrBlank()
+            Platform.INTERVALS -> !externalData.intervalsId.isNullOrBlank()
+            else -> false
+        }
+
+        return hasTargetPlatformId &&
+            !externalData.trainerRoadId.isNullOrBlank() &&
             workout.details.description?.contains(
                 ExternalData.DESCRIPTION_SEPARATOR
             ) == true

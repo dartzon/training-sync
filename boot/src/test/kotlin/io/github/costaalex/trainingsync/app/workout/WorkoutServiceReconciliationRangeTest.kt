@@ -19,6 +19,54 @@ import java.time.LocalDate
 class WorkoutServiceReconciliationRangeTest {
 
     @Test
+    fun `replaces changed TrainerRoad workout on Intervals when managed and not completed`() {
+        val date = LocalDate.of(2026, 9, 10)
+        val sourceWorkout = workout(
+            date = date,
+            name = "Baxter",
+            externalData = ExternalData(null, null, "tr-new"),
+            structure = workoutStructure(),
+        )
+        val oldTargetWorkout = workout(
+            date = date,
+            name = "Pettit",
+            description = ExternalData.DESCRIPTION_SEPARATOR,
+            externalData = ExternalData(null, "icu-old-1", "tr-old"),
+        )
+        val manualTargetWorkout = workout(
+            date = date,
+            name = "Club Group Ride",
+            description = "Manual event",
+            externalData = ExternalData(null, "icu-manual-1", null),
+        )
+        val sourceRepository = FakeWorkoutRepository(
+            Platform.TRAINER_ROAD,
+            mapOf(date to listOf(sourceWorkout)),
+        )
+        val targetRepository = FakeWorkoutRepository(
+            Platform.INTERVALS,
+            mapOf(date to listOf(oldTargetWorkout, manualTargetWorkout)),
+        )
+        val service = WorkoutService(listOf(sourceRepository, targetRepository), emptyList())
+
+        val response = service.copyWorkoutsC2C(
+            CopyFromCalendarToCalendarRequest(
+                startDate = date,
+                endDate = date,
+                types = listOf(TrainingType.BIKE),
+                skipSynced = true,
+                sourcePlatform = Platform.TRAINER_ROAD,
+                targetPlatform = Platform.INTERVALS,
+                replaceChangedWorkouts = true,
+            )
+        )
+
+        assertThat(response.copied).isEqualTo(1)
+        assertThat(response.removed).isEqualTo(1)
+        assertThat(targetRepository.operations).containsExactly("save:tr-new", "delete:tr-old")
+    }
+
+    @Test
     fun `replaces managed workout without structure when source is structured`() {
         val date = LocalDate.of(2026, 9, 10)
         val sourceWorkout = workout(

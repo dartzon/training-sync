@@ -62,4 +62,6 @@ class IntervalsApiClientMock(
     ) {
         TODO("Not yet implemented")
     }
+
+    override fun deleteEvent(athleteId: String, eventId: String) = Unit
 }

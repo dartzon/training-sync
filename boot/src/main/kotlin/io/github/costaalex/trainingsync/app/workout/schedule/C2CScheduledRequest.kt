@@ -45,7 +45,10 @@ data class C2CScheduledRequest(
         targetPlatform = targetPlatform,
         replaceChangedWorkouts =
             sourcePlatform == Platform.TRAINER_ROAD &&
-                targetPlatform == Platform.TRAINING_PEAKS
+                targetPlatform in setOf(
+                    Platform.TRAINING_PEAKS,
+                    Platform.INTERVALS,
+                )
     )
 
     companion object {

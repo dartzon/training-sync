@@ -14,6 +14,7 @@ class IntervalsEventDTO(
     val moving_time: Long?,
     val icu_training_load: Int?,
     val workout_doc: IntervalsWorkoutDocDTO?,
+    val paired_activity_id: String? = null,
 ) {
 
     fun mapType(): TrainingType = type?.let { IntervalsTrainingTypeMapper.getByIntervalsType(it) } ?: TrainingType.UNKNOWN
@@ -22,4 +23,6 @@ class IntervalsEventDTO(
     fun mapDuration(): Duration? = moving_time?.let { Duration.ofSeconds(it) }
 
     fun isWorkout() = category == "WORKOUT"
+
+    fun isCompleted() = !paired_activity_id.isNullOrBlank()
 }

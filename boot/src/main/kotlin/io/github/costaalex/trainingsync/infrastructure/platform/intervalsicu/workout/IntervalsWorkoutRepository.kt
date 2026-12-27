@@ -76,6 +76,19 @@ class IntervalsWorkoutRepository(
         throw PlatformException(Platform.INTERVALS, "Intervals.icu calendar workout deletion is not supported")
     }
 
+    override fun deleteWorkoutFromCalendar(workout: Workout) {
+        val eventId = workout.details.externalData.intervalsId
+            ?.takeIf { it.isNotBlank() }
+            ?: throw PlatformException(
+                Platform.INTERVALS,
+                "Cannot delete Intervals.icu workout '${workout.details.name}': missing Intervals event ID"
+            )
+        intervalsApiClient.deleteEvent(
+            intervalsConfigurationRepository.getConfiguration().athleteId,
+            eventId,
+        )
+    }
+
     private fun toWorkout(eventDTO: IntervalsEventDTO): Workout? {
         return try {
             FromIntervalsWorkoutConverter(eventDTO).toWorkout()

@@ -1,0 +1,21 @@
+services:
+  training-sync:
+    image: training-sync:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      JAVA_TOOL_OPTIONS: "-Duser.timezone=America/Toronto"
+
+  backend-test:
+    image: eclipse-temurin:21-jdk
+    profiles: ["dev"]
+    working_dir: /workspace/boot
+    volumes:
+      - .:/workspace
+      - gradle-cache:/root/.gradle
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["chmod +x gradlew && ./gradlew --no-daemon test"]
+
+volumes:
+  gradle-cache:

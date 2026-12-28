@@ -25,12 +25,25 @@ class FromIntervalsWorkoutConverter(
                 eventDTO.description,
                 eventDTO.mapDuration(),
                 eventDTO.icu_training_load,
-                ExternalData.empty().withIntervals(eventDTO.id.toString()).fromSimpleString(eventDTO.description ?: ""),
+                resolveExternalData(),
                 completed = eventDTO.isCompleted(),
             ),
             eventDTO.start_date_local.toLocalDate(),
             workoutsStructure,
         )
+    }
+
+    private fun resolveExternalData(): ExternalData {
+        val fromExternalId = IntervalsExternalId.applyTo(
+            ExternalData.empty().withIntervals(eventDTO.id.toString()),
+            eventDTO.external_id,
+        )
+        val description = eventDTO.description
+        return if (!description.isNullOrBlank() && description.contains(ExternalData.DESCRIPTION_SEPARATOR)) {
+            fromExternalId.fromSimpleString(description)
+        } else {
+            fromExternalId
+        }
     }
 
     private fun toWorkoutStructure(): WorkoutStructure? {

@@ -2,6 +2,7 @@ package io.github.costaalex.trainingsync.app.workout
 
 import io.github.costaalex.trainingsync.domain.ExternalData
 import io.github.costaalex.trainingsync.domain.Platform
+import io.github.costaalex.trainingsync.domain.TrainingType
 import io.github.costaalex.trainingsync.domain.librarycontainer.LibraryContainerRepository
 import io.github.costaalex.trainingsync.domain.workout.WorkoutDetails
 import io.github.costaalex.trainingsync.domain.workout.WorkoutRepository
@@ -202,7 +203,7 @@ class WorkoutService(
         * se o TrainerRoad não devolver nenhum workout, não apagamos
         * nada do TrainingPeaks.
         */
-        if (sourceWorkouts.isEmpty()) {
+        if (sourceWorkouts.isEmpty() && request.targetPlatform == Platform.TRAINING_PEAKS) {
             log.info(
                 "TrainerRoad returned no matching workouts for {}. No {} workouts will be removed.",
                 request.startDate,
@@ -245,7 +246,8 @@ class WorkoutService(
             )
 
         val managedTargetWorkouts = targetWorkouts.filter {
-            isApplicationManagedTrainerRoadWorkout(it, request.targetPlatform)
+            isApplicationManagedTrainerRoadWorkout(it, request.targetPlatform) &&
+                matchesRequestedTypes(it, request.types)
         }
 
         val sourceTrainerRoadIds = validSourceWorkouts
@@ -530,17 +532,29 @@ class WorkoutService(
     ): Boolean {
         val externalData = workout.details.externalData
 
-        val hasTargetPlatformId = when (targetPlatform) {
-            Platform.TRAINING_PEAKS -> !externalData.trainingPeaksId.isNullOrBlank()
-            Platform.INTERVALS -> !externalData.intervalsId.isNullOrBlank()
+        return when (targetPlatform) {
+            Platform.TRAINING_PEAKS ->
+                !externalData.trainingPeaksId.isNullOrBlank() &&
+                    !externalData.trainerRoadId.isNullOrBlank() &&
+                    workout.details.description?.contains(
+                        ExternalData.DESCRIPTION_SEPARATOR
+                    ) == true
+
+            Platform.INTERVALS ->
+                !externalData.intervalsId.isNullOrBlank() &&
+                    !externalData.trainerRoadId.isNullOrBlank()
+
             else -> false
         }
+    }
 
-        return hasTargetPlatformId &&
-            !externalData.trainerRoadId.isNullOrBlank() &&
-            workout.details.description?.contains(
-                ExternalData.DESCRIPTION_SEPARATOR
-            ) == true
+    private fun matchesRequestedTypes(
+        workout: Workout,
+        requestedTypes: List<TrainingType>,
+    ): Boolean {
+        val type = workout.details.type
+        return type in requestedTypes ||
+            (type == TrainingType.VIRTUAL_BIKE && TrainingType.BIKE in requestedTypes)
     }
 
     private fun requireSupportedLibraryDirection(

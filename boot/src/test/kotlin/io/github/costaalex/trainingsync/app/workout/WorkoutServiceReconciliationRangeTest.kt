@@ -248,17 +248,110 @@ class WorkoutServiceReconciliationRangeTest {
             )
     }
 
+    @Test
+    fun `removes orphaned managed Intervals workout when TrainerRoad has no workouts for that day`() {
+        val date = LocalDate.of(2026, 9, 10)
+        val orphanedVirtualRide = workout(
+            date = date,
+            name = "Deleted TrainerRoad Ride",
+            type = TrainingType.VIRTUAL_BIKE,
+            subType = TrainingType.VIRTUAL_BIKE,
+            description = "Clean description without legacy footer",
+            externalData = ExternalData(null, "icu-orphan-1", "tr-deleted"),
+        )
+        val completedVirtualRide = workout(
+            date = date,
+            name = "Completed TrainerRoad Ride",
+            type = TrainingType.VIRTUAL_BIKE,
+            subType = TrainingType.VIRTUAL_BIKE,
+            externalData = ExternalData(null, "icu-done-1", "tr-completed"),
+            completed = true,
+        )
+        val manualRide = workout(
+            date = date,
+            name = "Group Ride",
+            type = TrainingType.BIKE,
+            subType = TrainingType.BIKE,
+            externalData = ExternalData(null, "icu-manual-1", null),
+        )
+        val managedRun = workout(
+            date = date,
+            name = "Easy Run",
+            type = TrainingType.RUN,
+            subType = TrainingType.RUN,
+            externalData = ExternalData(null, "icu-run-1", "tr-run-1"),
+        )
+        val sourceRepository = FakeWorkoutRepository(Platform.TRAINER_ROAD, emptyMap())
+        val targetRepository = FakeWorkoutRepository(
+            Platform.INTERVALS,
+            mapOf(date to listOf(orphanedVirtualRide, completedVirtualRide, manualRide, managedRun)),
+        )
+        val service = WorkoutService(listOf(sourceRepository, targetRepository), emptyList())
+
+        val response = service.copyWorkoutsC2C(
+            CopyFromCalendarToCalendarRequest(
+                startDate = date,
+                endDate = date,
+                types = listOf(TrainingType.BIKE),
+                skipSynced = true,
+                sourcePlatform = Platform.TRAINER_ROAD,
+                targetPlatform = Platform.INTERVALS,
+                replaceChangedWorkouts = true,
+            )
+        )
+
+        assertThat(response.copied).isZero()
+        assertThat(response.removed).isEqualTo(1)
+        assertThat(targetRepository.operations).containsExactly("delete:tr-deleted")
+    }
+
+    @Test
+    fun `keeps TrainingPeaks workouts when TrainerRoad returns no workouts for that day`() {
+        val date = LocalDate.of(2026, 9, 10)
+        val targetWorkout = workout(
+            date = date,
+            name = "Existing TP Workout",
+            description = ExternalData.DESCRIPTION_SEPARATOR,
+            externalData = ExternalData("tp-1", null, "tr-1"),
+        )
+        val sourceRepository = FakeWorkoutRepository(Platform.TRAINER_ROAD, emptyMap())
+        val targetRepository = FakeWorkoutRepository(
+            Platform.TRAINING_PEAKS,
+            mapOf(date to listOf(targetWorkout)),
+        )
+        val service = WorkoutService(listOf(sourceRepository, targetRepository), emptyList())
+
+        val response = service.copyWorkoutsC2C(
+            CopyFromCalendarToCalendarRequest(
+                startDate = date,
+                endDate = date,
+                types = listOf(TrainingType.BIKE),
+                skipSynced = true,
+                sourcePlatform = Platform.TRAINER_ROAD,
+                targetPlatform = Platform.TRAINING_PEAKS,
+                replaceChangedWorkouts = true,
+            )
+        )
+
+        assertThat(response.copied).isZero()
+        assertThat(response.removed).isZero()
+        assertThat(targetRepository.deletedWorkouts).isEmpty()
+        assertThat(targetRepository.requestedPeriods).isEmpty()
+    }
+
     private fun workout(
         date: LocalDate,
         name: String,
+        type: TrainingType = TrainingType.BIKE,
+        subType: TrainingType = TrainingType.VIRTUAL_BIKE,
         description: String? = null,
         externalData: ExternalData,
         structure: WorkoutStructure? = null,
         completed: Boolean = false,
     ) = Workout(
         details = WorkoutDetails(
-            type = TrainingType.BIKE,
-            subType = TrainingType.VIRTUAL_BIKE,
+            type = type,
+            subType = subType,
             name = name,
             description = description,
             duration = null,

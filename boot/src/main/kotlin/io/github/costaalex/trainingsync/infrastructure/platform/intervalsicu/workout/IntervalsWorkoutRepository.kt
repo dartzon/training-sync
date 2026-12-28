@@ -11,12 +11,14 @@ import io.github.costaalex.trainingsync.infrastructure.PlatformException
 import io.github.costaalex.trainingsync.infrastructure.platform.intervalsicu.IntervalsApiClient
 import io.github.costaalex.trainingsync.infrastructure.platform.intervalsicu.configuration.IntervalsConfigurationRepository
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Repository
 
 @Repository
-class IntervalsWorkoutRepository(
+class IntervalsWorkoutRepository @Autowired constructor(
     private val intervalsApiClient: IntervalsApiClient,
     private val intervalsConfigurationRepository: IntervalsConfigurationRepository,
+    private val descriptionTemplateProvider: IntervalsDescriptionTemplateProvider = IntervalsDescriptionTemplateProvider.default(),
 ) : WorkoutRepository {
 
     private val log = LoggerFactory.getLogger(this.javaClass)
@@ -25,7 +27,7 @@ class IntervalsWorkoutRepository(
     override fun platform() = Platform.INTERVALS
 
     override fun saveWorkoutsToCalendar(workouts: List<Workout>) {
-        val converter = ToIntervalsWorkoutConverter()
+        val converter = ToIntervalsWorkoutConverter(descriptionTemplateProvider)
         workouts.forEach {
             val request = converter.createEventRequestDTO(it)
             intervalsApiClient.createEvent(intervalsConfigurationRepository.getConfiguration().athleteId, request)
@@ -33,7 +35,7 @@ class IntervalsWorkoutRepository(
     }
 
     override fun saveWorkoutsToLibrary(libraryContainer: LibraryContainer, workouts: List<Workout>) {
-        val toIntervalsWorkoutConverter = ToIntervalsWorkoutConverter()
+        val toIntervalsWorkoutConverter = ToIntervalsWorkoutConverter(descriptionTemplateProvider)
         for (fromIndex in workouts.indices step maxWorkoutsToSave) {
             val toIndex =
                 if (fromIndex + maxWorkoutsToSave >= workouts.size) workouts.size else fromIndex + maxWorkoutsToSave

@@ -4,6 +4,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    volumes:
+      - ./intervals-description.txt:/config/intervals-description.txt:ro
     environment:
       JAVA_TOOL_OPTIONS: "-Duser.timezone=America/Toronto"
 

@@ -22,4 +22,7 @@ FROM amazoncorretto:21-alpine
 WORKDIR /app
 COPY --from=builder /app/boot/build/libs/training-sync.jar /app/app.jar
 EXPOSE 8080
+COPY intervals-description.txt /config/intervals-description.txt
+ENV INTERVALS_DESCRIPTION_TEMPLATE_PATH=/config/intervals-description.txt
+
 ENTRYPOINT ["java","-jar","/app/app.jar"]
